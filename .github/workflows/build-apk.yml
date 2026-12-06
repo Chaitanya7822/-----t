@@ -1,0 +1,65 @@
+
+name: Build CSY Voice Assistant APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Get repository files
+        uses: actions/checkout@v4
+
+      - name: Extract project ZIP
+        run: |
+          unzip -q CSY_Voice_Assistant_Android_Starter.zip -d extracted
+          PROJECT_DIR=$(find extracted -name settings.gradle -printf '%h\n' | head -n 1)
+          if [ -z "$PROJECT_DIR" ]; then
+            echo "Android project not found"
+            exit 1
+          fi
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Download Offline Hindi Marathi Model
+        run: |
+          mkdir -p "$PROJECT_DIR/app/src/main/assets/csy-indic"
+          curl -L --fail --retry 3 \
+            https://huggingface.co/meetsync/indic-conformer-onnx-sherpa/resolve/main/model.int8.onnx \
+            -o "$PROJECT_DIR/app/src/main/assets/csy-indic/model.int8.onnx"
+          curl -L --fail --retry 3 \
+            https://huggingface.co/meetsync/indic-conformer-onnx-sherpa/resolve/main/tokens.txt \
+            -o "$PROJECT_DIR/app/src/main/assets/csy-indic/tokens.txt"
+
+      - name: Build APK
+        run: |
+          cd "$PROJECT_DIR"
+          gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CSY-Voice-Assistant-APK
+          path: extracted/**/app/build/outputs/apk/debug/app-debug.apk
