@@ -24,10 +24,15 @@ jobs:
           fi
           echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
 
+    
+         
+
       - name: Fix Sherpa ONNX dependency
         run: |
+          sed -i '1s/^package in\.csy\.voiceassistant$/package `in`.csy.voiceassistant/' "$PROJECT_DIR/app/src/main/java/in/csy/voiceassistant/IndicSpeechEngine.kt"
           sed -i "s#com.github.k2-fsa:sherpa-onnx:v1.13.5#com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v1.13.5#" "$PROJECT_DIR/app/build.gradle"
           grep "sherpa-onnx" "$PROJECT_DIR/app/build.gradle"
+
 
       - name: Setup Java
         uses: actions/setup-java@v4
